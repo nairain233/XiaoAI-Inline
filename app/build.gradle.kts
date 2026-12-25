@@ -11,8 +11,8 @@ android {
         applicationId = "love.nairain.xiaoai"
         minSdk = 35
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.0.0"
+        versionCode = 3
+        versionName = "1.0.1"
         ndk {
             abiFilters += "arm64-v8a"
         }

@@ -1,6 +1,7 @@
 package love.nairain.xiaoai.inline
 
 import android.inputmethodservice.InputMethodService
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -24,6 +25,18 @@ internal class ImeTargets private constructor(
     companion object {
         private const val SCHEMA = 1
 
+        fun isTouchContainer(service: Class<*>, type: Class<*>): Boolean {
+            if (type.classLoader !== service.classLoader || type.superclass != FrameLayout::class.java ||
+                Modifier.isAbstract(type.modifiers)) return false
+            // 外层自定义布局会把所有子视图铺满，不能承载固定高度的建议栏。
+            val methods = type.declaredMethods
+            return methods.none { it.name == "onLayout" || it.name == "onMeasure" } &&
+                methods.any {
+                    it.name == "dispatchTouchEvent" && it.parameterTypes.singleOrNull() == MotionEvent::class.java &&
+                        it.returnType == Boolean::class.javaPrimitiveType
+                }
+        }
+
         fun validated(service: Class<*>, container: Class<*>): ImeTargets {
             require(service != InputMethodService::class.java &&
                 InputMethodService::class.java.isAssignableFrom(service) &&
@@ -31,9 +44,9 @@ internal class ImeTargets private constructor(
             require(container != FrameLayout::class.java &&
                 FrameLayout::class.java.isAssignableFrom(container) &&
                 !Modifier.isAbstract(container.modifiers)) { "Invalid keyboard container" }
-            require(container.declaredConstructors.any {
+            require(isTouchContainer(service, container) || container.declaredConstructors.any {
                 it.parameterTypes.contentEquals(arrayOf(service))
-            }) { "Container is not bound to IME service" }
+            }) { "Unsupported IME container" }
             val createView = service.getMethod("onCreateInputView")
             require(!Modifier.isStatic(createView.modifiers) &&
                 View::class.java.isAssignableFrom(createView.returnType)) { "Invalid input view callback" }
